@@ -322,15 +322,20 @@ document.addEventListener('DOMContentLoaded', function () {
       '    <label class="form-label">Max Length</label>' +
       '    <input type="number" class="form-control" min="0" step="1" data-validation="maxLength" placeholder="e.g. 100" />' +
       '  </div>' +
-      '  <div class="col-md-3 d-flex align-items-center">' +
-      '    <div class="form-check">' +
-      '      <input class="form-check-input" type="checkbox" id="' +
-      uniqueId +
-      '" data-validation="unique" />' +
-      '      <label class="form-check-label" for="' +
+      '  <div class="col-md-3">' +
+      '    <label class="form-label" for="' +
       uniqueId +
       '">Unique</label>' +
+      '    <div class="form-check form-switch">' +
+      '      <input class="form-check-input" type="checkbox" id="' +
+      uniqueId +
+      '" data-validation="uniqueFlag" />' +
+      '      <label class="form-check-label" for="' +
+      uniqueId +
+      '">Enabled</label>' +
       '    </div>' +
+      '    <input type="text" class="form-control mt-2 d-none" data-validation="uniqueMessage" placeholder="Custom unique message" />' +
+      '    <div class="form-text d-none" data-unique-hint>Leave empty for a default message or provide custom copy.</div>' +
       '  </div>' +
       '</div>' +
       '<div class="row g-3 mt-2">' +
@@ -378,23 +383,63 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
 
-    const validationControls = row.querySelectorAll('[data-validation]');
-    validationControls.forEach(function (input) {
-      const key = input.getAttribute('data-validation');
-      if (!Object.prototype.hasOwnProperty.call(fieldData.validation, key)) {
+    const requiredInput = row.querySelector('[data-validation="required"]');
+    if (requiredInput) {
+      requiredInput.checked = Boolean(fieldData.validation.required);
+    }
+    const minLengthInput = row.querySelector('[data-validation="minLength"]');
+    if (minLengthInput) {
+      minLengthInput.value =
+        fieldData.validation.minLength === null || fieldData.validation.minLength === undefined
+          ? ''
+          : fieldData.validation.minLength;
+    }
+    const maxLengthInput = row.querySelector('[data-validation="maxLength"]');
+    if (maxLengthInput) {
+      maxLengthInput.value =
+        fieldData.validation.maxLength === null || fieldData.validation.maxLength === undefined
+          ? ''
+          : fieldData.validation.maxLength;
+    }
+    const regexInput = row.querySelector('[data-validation="regex"]');
+    if (regexInput) {
+      regexInput.value = fieldData.validation.regex || '';
+    }
+
+    const uniqueFlag = row.querySelector('[data-validation="uniqueFlag"]');
+    const uniqueMessageInput = row.querySelector('[data-validation="uniqueMessage"]');
+    const uniqueHint = row.querySelector('[data-unique-hint]');
+    const isUniqueEnabled = fieldData.validation.unique !== false;
+    if (uniqueFlag) {
+      uniqueFlag.checked = isUniqueEnabled;
+    }
+    if (uniqueMessageInput) {
+      uniqueMessageInput.value = typeof fieldData.validation.unique === 'string' ? fieldData.validation.unique : '';
+    }
+
+    function toggleUniqueControls() {
+      if (!uniqueMessageInput) {
         return;
       }
-      if (input.type === 'checkbox') {
-        input.checked = Boolean(fieldData.validation[key]);
-      } else if (input.type === 'number') {
-        input.value =
-          fieldData.validation[key] === null || fieldData.validation[key] === undefined
-            ? ''
-            : fieldData.validation[key];
+      if (uniqueFlag && uniqueFlag.checked) {
+        uniqueMessageInput.classList.remove('d-none');
+        if (uniqueHint) {
+          uniqueHint.classList.remove('d-none');
+        }
       } else {
-        input.value = fieldData.validation[key] || '';
+        uniqueMessageInput.classList.add('d-none');
+        if (uniqueHint) {
+          uniqueHint.classList.add('d-none');
+        }
       }
-    });
+    }
+
+    toggleUniqueControls();
+    if (uniqueFlag) {
+      uniqueFlag.addEventListener('change', function () {
+        toggleUniqueControls();
+      });
+    }
 
     const inputs = row.querySelectorAll('input, textarea, select');
     inputs.forEach(function (input) {
@@ -539,7 +584,7 @@ document.addEventListener('DOMContentLoaded', function () {
             required: getCheckboxValue(row, '[data-validation="required"]'),
             minLength: getNumericValue(row, '[data-validation="minLength"]'),
             maxLength: getNumericValue(row, '[data-validation="maxLength"]'),
-            unique: getCheckboxValue(row, '[data-validation="unique"]'),
+            unique: getUniqueValue(row),
             regex: getInputValue(row, '[data-validation="regex"]')
           }
         });
@@ -657,6 +702,19 @@ document.addEventListener('DOMContentLoaded', function () {
     return parseOptionalNumber(input.value);
   }
 
+  function getUniqueValue(container) {
+    const enabled = getCheckboxValue(container, '[data-validation="uniqueFlag"]');
+    if (!enabled) {
+      return false;
+    }
+    const messageInput = container.querySelector('[data-validation="uniqueMessage"]');
+    if (!messageInput) {
+      return true;
+    }
+    const message = messageInput.value.trim();
+    return message.length > 0 ? message : true;
+  }
+
   function parseOptionalNumber(value) {
     if (value === null || value === undefined) {
       return null;
@@ -735,9 +793,23 @@ document.addEventListener('DOMContentLoaded', function () {
       required: Boolean(safeValidation.required),
       minLength: parseOptionalNumber(safeValidation.minLength),
       maxLength: parseOptionalNumber(safeValidation.maxLength),
-      unique: Boolean(safeValidation.unique),
+      unique: sanitizeUniqueValue(safeValidation.unique),
       regex: typeof safeValidation.regex === 'string' ? safeValidation.regex : ''
     };
+  }
+
+  function sanitizeUniqueValue(value) {
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+      return true;
+    }
+    if (value === true) {
+      return true;
+    }
+    return false;
   }
 
   function sanitizeSidebarMenu(menu) {
