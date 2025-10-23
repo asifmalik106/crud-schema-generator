@@ -239,9 +239,10 @@ document.addEventListener('DOMContentLoaded', function () {
       '<div class="row g-3 mt-2">' +
       '  <div class="col-md-4">' +
       '    <label class="form-label">Input Type</label>' +
-      '    <select class="form-select" data-field="inputType">' +
+      '    <select class="form-select" data-field="inputTypeSelect">' +
       inputTypeOptions +
       '    </select>' +
+      '    <input type="text" class="form-control mt-2 d-none" data-field="inputTypeText" placeholder="Enter input type" />' +
       '  </div>' +
       '  <div class="col-md-8">' +
       '    <label class="form-label">Predefined Values</label>' +
@@ -352,7 +353,8 @@ document.addEventListener('DOMContentLoaded', function () {
       slug: row.querySelector('[data-field="slug"]'),
       fieldName: row.querySelector('[data-field="fieldName"]'),
       fieldType: row.querySelector('[data-field="fieldType"]'),
-      inputType: row.querySelector('[data-field="inputType"]'),
+      inputTypeSelect: row.querySelector('[data-field="inputTypeSelect"]'),
+      inputTypeText: row.querySelector('[data-field="inputTypeText"]'),
       predefined: row.querySelector('[data-field="inputPreDefinedValues"]'),
       description: row.querySelector('[data-field="description"]'),
       helpText: row.querySelector('[data-field="helpText"]')
@@ -360,13 +362,96 @@ document.addEventListener('DOMContentLoaded', function () {
 
     controls.slug.value = fieldData.slug || '';
     controls.fieldName.value = fieldData.fieldName || '';
-    controls.fieldType.value = fieldTypes.indexOf(fieldData.fieldType) > -1 ? fieldData.fieldType : fieldTypes[0];
-    controls.inputType.value = inputTypes.indexOf(fieldData.inputType) > -1 ? fieldData.inputType : inputTypes[0];
+    if (controls.fieldType) {
+      controls.fieldType.value =
+        fieldTypes.indexOf(fieldData.fieldType) > -1 ? fieldData.fieldType : fieldTypes[0];
+    }
+    const primitiveInputValue =
+      inputTypes.indexOf(fieldData.inputType) > -1 ? fieldData.inputType : inputTypes[0];
+    if (controls.inputTypeSelect) {
+      controls.inputTypeSelect.value = primitiveInputValue;
+    }
+    if (controls.inputTypeText) {
+      controls.inputTypeText.value = fieldData.inputType || '';
+    }
     controls.predefined.value = Array.isArray(fieldData.inputPreDefinedValues)
       ? fieldData.inputPreDefinedValues.join('\n')
       : '';
     controls.description.value = fieldData.description || '';
     controls.helpText.value = fieldData.helpText || '';
+
+    row.dataset.prevPrimitiveInputType =
+      controls.inputTypeSelect && controls.inputTypeSelect.value
+        ? controls.inputTypeSelect.value
+        : primitiveInputValue;
+    row.dataset.prevCompositeInputType =
+      controls.inputTypeText && controls.inputTypeText.value
+        ? controls.inputTypeText.value
+        : fieldData.fieldType === 'composite'
+        ? fieldData.inputType || ''
+        : '';
+
+    function updateInputTypeState() {
+      const fieldTypeControl = controls.fieldType;
+      const selectControl = controls.inputTypeSelect;
+      const textControl = controls.inputTypeText;
+      const isComposite = fieldTypeControl && fieldTypeControl.value === 'composite';
+      if (isComposite) {
+        if (selectControl) {
+          row.dataset.prevPrimitiveInputType = selectControl.value;
+          selectControl.classList.add('d-none');
+        }
+        if (textControl) {
+          if (!textControl.value) {
+            const fallback = row.dataset.prevCompositeInputType;
+            textControl.value = fallback !== undefined ? fallback : '';
+          }
+          textControl.classList.remove('d-none');
+        }
+      } else {
+        if (textControl) {
+          const currentCompositeValue = textControl.value.trim();
+          if (currentCompositeValue.length > 0) {
+            row.dataset.prevCompositeInputType = currentCompositeValue;
+          }
+          textControl.classList.add('d-none');
+        }
+        if (selectControl) {
+          let restore = row.dataset.prevPrimitiveInputType;
+          if (!restore || inputTypes.indexOf(restore) === -1) {
+            restore = primitiveInputValue;
+          }
+          if (inputTypes.indexOf(restore) === -1) {
+            restore = inputTypes[0];
+          }
+          selectControl.value = restore;
+          selectControl.classList.remove('d-none');
+          row.dataset.prevPrimitiveInputType = restore;
+        }
+      }
+    }
+
+    updateInputTypeState();
+
+    if (controls.fieldType) {
+      controls.fieldType.addEventListener('change', function () {
+        updateInputTypeState();
+      });
+    }
+
+    if (controls.inputTypeSelect) {
+      controls.inputTypeSelect.addEventListener('change', function () {
+        row.dataset.prevPrimitiveInputType = controls.inputTypeSelect.value;
+      });
+    }
+
+    if (controls.inputTypeText) {
+      const updateCompositeCache = function () {
+        row.dataset.prevCompositeInputType = controls.inputTypeText.value;
+      };
+      controls.inputTypeText.addEventListener('input', updateCompositeCache);
+      controls.inputTypeText.addEventListener('change', updateCompositeCache);
+    }
 
     const uiControls = row.querySelectorAll('[data-ui]');
     uiControls.forEach(function (input) {
@@ -567,7 +652,7 @@ document.addEventListener('DOMContentLoaded', function () {
           slug: getInputValue(row, '[data-field="slug"]'),
           fieldName: getInputValue(row, '[data-field="fieldName"]'),
           fieldType: getSelectValue(row, '[data-field="fieldType"]', fieldTypes[0]),
-          inputType: getSelectValue(row, '[data-field="inputType"]', inputTypes[0]),
+          inputType: getInputTypeValue(row),
           inputPreDefinedValues: getPredefinedValues(row),
           description: getInputValue(row, '[data-field="description"]'),
           helpText: getInputValue(row, '[data-field="helpText"]'),
@@ -702,6 +787,15 @@ document.addEventListener('DOMContentLoaded', function () {
     return parseOptionalNumber(input.value);
   }
 
+  function getInputTypeValue(container) {
+    const fieldType = getSelectValue(container, '[data-field="fieldType"]', fieldTypes[0]);
+    if (fieldType === 'composite') {
+      const textValue = getInputValue(container, '[data-field="inputTypeText"]');
+      return textValue;
+    }
+    return getSelectValue(container, '[data-field="inputTypeSelect"]', inputTypes[0]);
+  }
+
   function getUniqueValue(container) {
     const enabled = getCheckboxValue(container, '[data-validation="uniqueFlag"]');
     if (!enabled) {
@@ -749,11 +843,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function sanitizeField(field) {
     const safeField = field && typeof field === 'object' ? field : {};
+    const sanitizedFieldType = fieldTypes.indexOf(safeField.fieldType) > -1 ? safeField.fieldType : fieldTypes[0];
+    let sanitizedInputType;
+    if (sanitizedFieldType === 'composite') {
+      sanitizedInputType = typeof safeField.inputType === 'string' ? safeField.inputType.trim() : '';
+    } else {
+      sanitizedInputType =
+        inputTypes.indexOf(safeField.inputType) > -1 ? safeField.inputType : inputTypes[0];
+    }
     const sanitized = {
       slug: typeof safeField.slug === 'string' ? safeField.slug : '',
       fieldName: typeof safeField.fieldName === 'string' ? safeField.fieldName : '',
-      fieldType: fieldTypes.indexOf(safeField.fieldType) > -1 ? safeField.fieldType : fieldTypes[0],
-      inputType: inputTypes.indexOf(safeField.inputType) > -1 ? safeField.inputType : inputTypes[0],
+      fieldType: sanitizedFieldType,
+      inputType: sanitizedInputType,
       inputPreDefinedValues: Array.isArray(safeField.inputPreDefinedValues)
         ? safeField.inputPreDefinedValues
             .filter(function (value) {
