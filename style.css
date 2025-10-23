@@ -1,0 +1,75 @@
+body {
+  background-color: #f8f9fa;
+}
+
+.card {
+  box-shadow: 0 0.5rem 1rem rgba(33, 37, 41, 0.05);
+}
+
+.form-builder .card {
+  border-color: #e9ecef;
+}
+
+.fields-container .field-row {
+  background-color: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  padding: 1rem 3.5rem 1rem 1rem;
+}
+
+.fields-container .field-row + .field-row {
+  margin-top: 1rem;
+}
+
+.fields-container .remove-field-btn {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+}
+
+.fields-container .field-row hr {
+  opacity: 0.08;
+}
+
+.fields-container .fields-empty-message {
+  border: 1px dashed #ced4da;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  background-color: #f8f9fa;
+}
+
+.submenu-container .submenu-item {
+  background-color: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  padding: 1rem 3.5rem 1rem 1rem;
+}
+
+.submenu-container .submenu-item + .submenu-item {
+  margin-top: 1rem;
+}
+
+.submenu-container .remove-submenu-btn {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+}
+
+.submenu-container .submenu-empty-message {
+  border: 1px dashed #ced4da;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  background-color: #f8f9fa;
+}
+
+#schemaJson {
+  min-height: 18rem;
+}
+
+@media (min-width: 992px) {
+  #schemaJson {
+    min-height: 28rem;
+  }
+}
